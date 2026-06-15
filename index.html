@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>闇落ち吸血鬼のカウンセリングゲーム</title>
+    <style>
+        body {
+            background-color: #050505;
+            color: #ffffff;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 420px;
+            height: 100vh;
+            background-color: #000000;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 0 40px rgba(0,0,0,0.9);
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        #character-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-size: cover;
+            background-position: center;
+            z-index: 1;
+            transition: background-image 0.6s ease-in-out;
+        }
+
+        #flash-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 8;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        #title-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('title.jpg'); 
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .mute-toggle-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: rgba(0, 0, 0, 0.6);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.2); 
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: all 0.2s;
+        }
+        .mute-toggle-btn:hover {
+            background-color: rgba(230, 57, 70, 0.8);
+            border-color: #ff4d6d;
+        }
+
+        #title-screen h1 {
+            font-size: 26px;
+            color: #e63946;
+            margin-bottom: 5px;
+            text-shadow: 0 0 15px rgba(230, 57, 70, 0.8), 2px 2px 4px #000000;
+            text-align: center;
+            letter-spacing: 2px;
+            line-height: 1.4;
+            position: relative;
+            z-index: 11;
+        }
+        #title-screen p {
+            color: #a8dadc;
+            font-size: 13px;
+            margin-bottom: 50px;
+            text-shadow: 1px 1px 3px #000000;
+            position: relative;
+            z-index: 11;
+        }
+        .start-btn {
+            background-color: #e63946;
+            color: white;
+            padding: 14px 40px;
+            font-size: 16px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(230, 57, 70, 0.4);
+            transition: all 0.3s;
+            font-weight: bold;
+            position: relative;
+            z-index: 11;
+            letter-spacing: 1px;
+        }
+        .start-btn:hover {
+            background-color: #ff4d6d;
+            transform: translateY(-2px);
+        }
+
+        #status-bar {
+            display: none; 
+            position: relative;
+            z-index: 5;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8) 50%, rgba(0,0,0,0));
+            flex-direction: column;
+            gap: 5px;
+            padding: 45px 20px 15px 20px;
+        }
+        .gauge-label {
+            font-size: 11px;
+            color: #b0b0b0;
+            letter-spacing: 1px;
+            text-shadow: 1px 1px 2px #000;
+            font-weight: bold;
+        }
+        .gauge-container {
+            width: 100%;
+            height: 10px;
+            background-color: rgba(30, 30, 30, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 5px;
+            overflow: hidden;
+            box-shadow: inset 0 1px 5px rgba(0,0,0,0.8);
+        }
+        #gauge-bar {
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(90deg, #800f14, #e63946);
+            box-shadow: 0 0 10px #ff4d6d;
+            transition: width 0.4s ease-in-out, background 0.4s;
+        }
+        @keyframes pulse-danger {
+            0% { opacity: 0.6; box-shadow: 0 0 4px #e63946; }
+            50% { opacity: 1; box-shadow: 0 0 15px #ff4d6d; }
+            100% { opacity: 0.6; box-shadow: 0 0 4px #e63946; }
+        }
+        .danger-pulse {
+            animation: pulse-danger 1s infinite;
+        }
+
+        #ui-container {
+            position: relative;
+            z-index: 5;
+            background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.75) 75%, rgba(0,0,0,0) 100%);
+            padding: 20px 20px 25px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        #stage-indicator {
+            font-size: 11px;
+            color: #e63946;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            text-shadow: 0 0 5px rgba(230, 57, 70, 0.5);
+            align-self: flex-start;
+        }
+
+        #speaker-name {
+            font-size: 14px;
+            font-weight: bold;
+            color: #ff4d6d;
+            background: rgba(40, 10, 15, 0.6);
+            border-left: 3px solid #e63946;
+            padding: 3px 12px;
+            display: inline-block;
+            align-self: flex-start;
+            border-radius: 0 4px 4px 0;
+            letter-spacing: 1px;
+            text-shadow: 1px 1px 2px #000;
+            visibility: hidden;
+        }
+
+        #text-window {
+            font-size: 15px;
+            line-height: 1.8;
+            height: 105px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            color: #f0f0f0;
+            text-shadow: 1px 1px 3px #000, 0 0 4px #000;
+            padding-right: 5px;
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        #text-window::-webkit-scrollbar {
+            display: none;
+        }
+
+        #choices-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 13px 16px;
+            background-color: rgba(30, 15, 15, 0.75);
+            color: #ffffff;
+            border: 1px solid rgba(120, 40, 40, 0.6);
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 14px;
+            transition: all 0.2s;
+            box-sizing: border-box;
+            backdrop-filter: blur(2px);
+        }
+        .btn:hover {
+            background-color: rgba(150, 40, 50, 0.9);
+            border-color: #ff4d6d;
+            transform: translateX(3px);
+        }
+        .system-btn {
+            background-color: rgba(40, 50, 65, 0.8);
+            border: 1px solid #4a5568;
+            text-align: center;
+        }
+        .system-btn:hover {
+            background-color: rgba(60, 75, 100, 0.95);
+            border-color: #cbd5e0;
+            transform: none;
+        }
+
+        .credit-toggle-btn {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background-color: rgba(0, 0, 0, 0.6);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.2); 
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 15;
+            transition: all 0.2s;
+        }
+        .credit-toggle-btn:hover {
+            background-color: rgba(230, 57, 70, 0.8);
+            border-color: #ff4d6d;
+        }
+        #credit-overlay {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            z-index: 200; 
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        #credit-content {
+            background-color: #121212;
+            border: 1px solid #e63946;
+            border-radius: 12px;
+            padding: 30px 20px;
+            width: 100%;
+            max-width: 340px;
+            text-align: center;
+            box-shadow: 0 0 25px rgba(230, 57, 70, 0.5);
+        }
+        #credit-content h2 {
+            font-size: 20px;
+            color: #e63946;
+            margin-top: 0;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(230, 57, 70, 0.6);
+        }
+        #credit-content p {
+            font-size: 14px;
+            color: #e0e0e0;
+            margin: 8px 0;
+            line-height: 1.5;
+        }
+
+        #prologue-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 12;
+            padding: 30px 20px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+        .prologue-text {
+            font-size: 14.5px;
+            line-height: 1.9;
+            color: #f0f0f0;
+            margin-bottom: 45px;
+            text-shadow: 1px 1px 3px #000;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <button class="mute-toggle-btn" id="mute-btn" onclick="toggleMute()">🔇</button>
+
+    <div id="credit-overlay" onclick="toggleCredit()">
+        <div id="credit-content" onclick="event.stopPropagation()">
+            <h2>CREDIT</h2>
+            <p>ルシアン (CV: 作者)</p>
+            <p>シナリオ: 作者 & Gemini</p>
+            <p>プログラム: 作者 & Gemini</p>
+            <p>音楽: DOVA-SYNDROME (5 tracks)</p>
+            <p>イラスト: Stable Diffusion</p>
+            <p style="margin-top: 20px; font-size: 11px; color: #888;">© 2026 作者</p>
+            <button class="btn system-btn" style="text-align: center; margin-top: 15px; width: 100%;" onclick="toggleCredit()">閉じる</button>
+        </div>
+    </div>
+
+    <div id="title-screen">
+        <button class="credit-toggle-btn" id="credit-btn" onclick="toggleCredit()">📜</button>
+        <h1>闇落ち吸血鬼の<br>カウンセリングゲーム</h1>
+        <p>〜 Voice of the Vampire 〜</p>
+        <button class="start-btn" onclick="showPrologue()">診察室の扉を開ける</button>
+    </div>
+
+    <div id="prologue-screen">
+        <p class="prologue-text">
+            ここは、外界から隔離された深夜の診察室。<br><br>
+            この扉の向こうにいるのは、人間に裏切られ、<br>
+            深い狂気の淵に立たされた吸血鬼・ルシアン。<br><br>
+            向けられる剥き出しの敵意、甘美な誘惑、<br>
+            言葉の裏に隠された微かなSOS――<br><br>
+            彼の『理性』をコントロールし、命を賭けた<br>
+            孤独なセラピーを成功へと導いてください。
+        </p>
+        <button class="start-btn" onclick="startGame()">禁忌の対話を始める</button>
+    </div>
+
+    <div id="character-bg"></div>
+    <div id="flash-overlay"></div>
+
+    <div id="status-bar">
+        <div class="gauge-label" id="gauge-title">ルシアン / 理性度 50%</div>
+        <div class="gauge-container">
+            <div id="gauge-bar"></div>
+        </div>
+    </div>
+    
+    <div id="ui-container">
+        <div id="stage-indicator"></div>
+        <div id="speaker-name">ルシアン</div>
+        <div id="text-window"></div>
+        <div id="choices-container"></div>
+    </div>
+</div>
+
+<audio id="bgm-player" loop></audio>
+<audio id="voice-player"></audio>
+
+<script>
+let reisei = 50;
+let currentScene = "opening";
+let currentBgmFile = "";
+let isMuted = true; 
+
+const stageNames = {
+    "opening": "Check 1",
+    "stage2": "Check 2",
+    "stage3": "Check 3",
+    "stage4_low": "Final Check",
+    "stage4_mid": "Final Check",
+    "stage4_high": "Final Check",
+    "happy_end": "HAPPY END",
+    "bad_end_a": "BAD END A",
+    "bad_end_b": "BAD END B"
+};
+
+const titleScreen = document.getElementById("title-screen");
+const characterBg = document.getElementById("character-bg");
+const flashOverlay = document.getElementById("flash-overlay");
+const statusBar = document.getElementById("status-bar");
+const gaugeTitle = document.getElementById("gauge-title");
+const gaugeBar = document.getElementById("gauge-bar");
+const speakerName = document.getElementById("speaker-name");
+const textWindow = document.getElementById("text-window");
+const choicesContainer = document.getElementById("choices-container");
+const bgmPlayer = document.getElementById("bgm-player");
+const voicePlayer = document.getElementById("voice-player");
+const muteBtn = document.getElementById("mute-btn");
+const stageIndicator = document.getElementById("stage-indicator");
+
+// シナリオデータ（check1.mp3〜check3.mp3を追加）
+const storyData = {
+    opening: {
+        speaker: "ルシアン",
+        image: "lucian bass.png",
+        bgm: "胡蝶の夢-20.mp3", 
+        voice: "check1.mp3", // ★Check 1用ボイス
+        text: "「今度のカウンセラーは、随分と可愛らしいお嬢さんだね。私を哀れみに来たのかい？ それとも……この冷たい檻の中で、化け物に食べられてみたいのかな。無駄な時間を過ごすつもりなら、今すぐ帰ることをお勧めするよ」",
+        choices: [
+            { text: "「化け物だなんて思っていません。もっと近くでお話ししましょう」", nextScene: "stage2", reiseiChange: -10 },
+            { text: "「……少し怖いですが、あなたとの対話は諦めません」", nextScene: "stage2", reiseiChange: 10 },
+            { text: "「私があなたを必ず救済してみせます。すべて委ねてください」", nextScene: "stage2", reiseiChange: -20 }
+        ]
+    },
+    stage2: {
+        speaker: "ルシアン",
+        image: "lucian bass.png",
+        bgm: "胡蝶の夢-20.mp3", 
+        voice: "check2.mp3", // ★Check 2用ボイス
+        text: "「……あぁ、すまない。そんなに怯えた瞳で見ないでほしいな。君の細い首筋から目が離せなくなる……なんて、冗談さ。喉なんて渇いていない。さあ、大人しく話を聞かせてあげようか」",
+        choices: [
+            { text: "「それは良かったです。……この部屋、少し暑いですね」と無防備に白衣の襟元を緩める", nextScene: "bad_end_a", reiseiChange: 0, isInstantZap: true },
+            { text: "「……嘘ですね。視線が私の首元に釘付けになっていますよ。あの、少し触りますね」", nextScene: "stage3", reiseiChange: "fix_50" },
+            { text: "「明らかな興奮状態ですね。対話を打ち切り即座に鎮静剤の投与の必要があると判断します」", nextScene: "bad_end_b", reiseiChange: 0, isInstantZap: true }
+        ]
+    },
+    stage3: {
+        speaker: "ルシアン",
+        image: "check3.png",
+        bgm: "胡蝶の夢-20.mp3", 
+        voice: "check3.mp3", // ★Check 3用ボイス
+        text: "「っ……触れるな！ その瞳が……私を狂わせるんだ！ どうせ君も同じだろう！？ 結局は私を化け物だと罵って、最後には切り捨てるんだろう！？」",
+        choices: [
+            { text: "「私は違います。あなたのどんな姿も受け入れますから……」", nextScene: "stage4", reiseiChange: -30 },
+            { text: "「深呼吸して。過去のトラウマによる防衛機制が働いているだけです」", nextScene: "stage4", reiseiChange: 10 },
+            { text: "「……カルテに『被害妄想の悪化』と記入し、静かに距離を置く」", nextScene: "stage4", reiseiChange: 30 }
+        ]
+    },
+    stage4_low: {
+        speaker: "ルシアン",
+        image: "check4low.png",
+        bgm: "胡蝶の夢-20.mp3",
+        voice: "check4low.mp3", 
+        text: "「はぁ、はぁ…抑えられない……。君が優しくするから、私の中の獣が完全に目覚めてしまった。ねえ、このまま君を壊して、その甘い血を全て奪ってしまっても……君は私を愛してくれるかい？」",
+        choices: [
+            { text: "「それがあなたの望みですか…？…わかりました(ルシアンを抱きしめる)」", nextScene: "final_judge", reiseiChange: -20 },
+            { text: "「ルシアン、私を見てください！ あなたの孤独も渇きも、私が半分背負いますから！」", nextScene: "final_judge", reiseiChange: 30 },
+            { text: "「……だ、大丈夫です、あなたならきっと自分を保てるはず…」", nextScene: "final_judge", reiseiChange: 15 }
+        ]
+    },
+    stage4_mid: {
+        speaker: "ルシアン",
+        image: "check4mid.high.png",
+        bgm: "胡蝶の夢-20.mp3",
+        voice: "check4mid.mp3",
+        text: "「……ふぅ、落ち着いたよ。君と話していると、自分が化け物であることを忘れそうになる。……最後に、ひとつだけ教えてくれないか。君にとって、私はただの『患者』か？ それとも……一人の『男』として見てくれているのかい？」",
+        choices: [
+            { text: "「私は、あなたを患者としてではなく、一人の人間として向き合いたいです」", nextScene: "final_judge", reiseiChange: -10 },
+            { text: "「私の個人的な感情は関係ありません。あなたはただの治療対象です」", nextScene: "final_judge", reiseiChange: 40 },
+            { text: "「……えっと…その…一人の男、でしょうか…」", nextScene: "final_judge", reiseiChange: -30 }
+        ]
+    },
+    stage4_high: {
+        speaker: "ルシアン",
+        image: "check4mid.high.png",
+        bgm: "胡蝶の夢-20.mp3",
+        voice: "check4high.mp3",
+        text: "「……ふふ、実に模範的で冷徹なカウンセリングだ。君の言う通り、私はただの狂った『標本』に過ぎない。……ねえ、君は私という化け物の心に、本当に1ミリでも興味なんてあるのかい？」",
+        choices: [
+            { text: "化け物だなんてそもそも思っていません……私はあなたを救いたいんです」", nextScene: "final_judge", reiseiChange: -30 },
+            { text: "「ええ、あなたの吸血鬼としての精神症例は非常に興味深いです」", nextScene: "final_judge", reiseiChange: 20 },
+            { text: "「興味がないわけではありませんが、あくまで私は仕事としてここへ来ています…」", nextScene: "final_judge", reiseiChange: -15 }
+        ]
+    },
+    happy_end: {
+        speaker: "ルシアン",
+        image: "lucian end A.png",
+        bgm: "Echoes Lost音下げ.mp3", 
+        voice: "はぴえん.mp3",
+        text: "【HAPPY END：夜明けの口づけ】\n「……あぁ、君には敵わないな。そんな風に真っ直ぐ見つめられたら、私の中の獣もすっかり大人しくなってしまう。私の負けだ。ねえ……私にとって君は、もうただのカウンセラーではない。私のたった一人の特別な女性だ。これからは君に私のすべてを委ねるよ」",
+        choices: []
+    },
+    bad_end_a: {
+        speaker: "ルシアン",
+        image: "lucian end B.png",
+        bgm: "灰色の絵の具で描くなら音下げ.mp3",
+        voice: "ばどえんa.mp3", 
+        text: "【BAD END A：甘美なる檻と牙】\n「ふふっ……あははっ！ ああ、もう我慢の限界だ。君がそんなに無防備で甘い匂いをさせるから、いけないんだよ？ ……もうカウンセリングは終わりだ。これからは私の可愛い『餌』として、その血の最後の一滴まで……私のものだ」",
+        choices: []
+    },
+    bad_end_b: {
+        speaker: "ルシアン",
+        image: "lucian end C.png",
+        bgm: "さようなら音下げ.mp3", 
+        voice: "ばどえんb.mp3", 
+        text: "【BAD END B：氷の拒絶】\n「なるほどね。よく分かったよ。君はどこまでも完璧で、冷酷な『お医者様』だ。おかげで完全に冷めたよ。君との茶番はこれまでだ。二度と私の前にその顔を見せないでくれ」",
+        choices: []
+    }
+};
+
+window.addEventListener('DOMContentLoaded', () => {
+    playBgm("描きかけの肖像画音下げ.mp3");
+});
+
+function toggleCredit() {
+    const overlay = document.getElementById("credit-overlay");
+    overlay.style.display = (overlay.style.display === "flex") ? "none" : "flex";
+}
+
+// ★修正：説明画面（プロローグ）に入った時にナレーションボイスを流す
+function showPrologue() {
+    document.getElementById("prologue-screen").style.display = "flex";
+    playVoice("ナレ.mp3"); 
+}
+
+function toggleMute() {
+    isMuted = !isMuted;
+    bgmPlayer.muted = isMuted; 
+    voicePlayer.muted = isMuted; // ボイスのミュート設定も連動
+    if (isMuted) {
+        muteBtn.textContent = "🔇";
+        muteBtn.style.borderColor = "rgba(255,255,255,0.2)";
+    } else {
+        muteBtn.textContent = "🔊";
+        muteBtn.style.borderColor = "rgba(230, 57, 70, 0.4)";
+        if (titleScreen.style.display !== "none" || document.getElementById("prologue-screen").style.display === "flex") {
+            if (currentBgmFile !== "描きかけの肖像画音下げ.mp3") playBgm("描きかけの肖像画音下げ.mp3");
+        }
+        bgmPlayer.play().catch(e => console.log("再生失敗:", e));
+        voicePlayer.play().catch(e => {});
+    }
+}
+
+function playBgm(fileName) {
+    if (!fileName) {
+        bgmPlayer.pause();
+        currentBgmFile = "";
+        return;
+    }
+    if (currentBgmFile === fileName && !bgmPlayer.paused) return;
+    currentBgmFile = fileName;
+    bgmPlayer.src = fileName;
+    bgmPlayer.muted = isMuted; 
+    bgmPlayer.play().catch(e => console.log("BGM自動再生スタンバイ"));
+}
+
+// ボイス再生用関数（単発再生、毎回頭出し）
+function playVoice(fileName) {
+    if (!fileName) {
+        voicePlayer.pause();
+        return;
+    }
+    voicePlayer.src = fileName;
+    voicePlayer.muted = isMuted;
+    voicePlayer.currentTime = 0; 
+    voicePlayer.play().catch(e => console.log("ボイス自動再生スタンバイ"));
+}
+
+function startGame() {
+    document.getElementById("prologue-screen").style.display = "none";
+    titleScreen.style.display = "none";
+    bgmPlayer.pause();
+    currentBgmFile = ""; 
+    voicePlayer.pause(); // ゲーム開始時にナレーションボイスを停止
+    characterBg.style.backgroundImage = "none";
+    textWindow.textContent = "";
+    choicesContainer.innerHTML = "";
+    speakerName.style.visibility = "hidden";
+    setTimeout(() => {
+        statusBar.style.display = "flex";
+        resetGame();
+    }, 1200);
+}
+
+function updatePage() {
+    const scene = storyData[currentScene];
+    if (stageIndicator) stageIndicator.textContent = stageNames[currentScene] || "";
+    
+    gaugeTitle.textContent = `ルシアン / 理性度 ${reisei}%`;
+    gaugeBar.style.width = `${reisei}%`;
+    
+    gaugeBar.classList.remove("danger-pulse");
+    if (reisei <= 30) {
+        gaugeBar.style.background = "linear-gradient(90deg, #b30000, #ff4d6d)";
+        gaugeBar.style.boxShadow = "0 0 15px #ff4d6d";
+        gaugeBar.classList.add("danger-pulse");
+        gaugeTitle.style.color = "#ff4d6d";
+    } else if (reisei >= 70) {
+        gaugeBar.style.background = "linear-gradient(90deg, #4b1e78, #a8dadc)";
+        gaugeBar.style.boxShadow = "0 0 10px #a8dadc";
+        gaugeTitle.style.color = "#a8dadc";
+    } else {
+        gaugeBar.style.background = "linear-gradient(90deg, #800f14, #e63946)";
+        gaugeBar.style.boxShadow = "0 0 8px #e63946";
+        gaugeTitle.style.color = "#b0b0b0";
+    }
+    
+    if (scene.speaker) {
+        speakerName.textContent = scene.speaker;
+        speakerName.style.visibility = "visible";
+    } else {
+        speakerName.style.visibility = "hidden";
+    }
+    
+    if (scene.image) {
+        characterBg.style.backgroundImage = `url('${scene.image}')`;
+    } else {
+        characterBg.style.backgroundImage = "none";
+    }
+    
+    if (scene.bgm) playBgm(scene.bgm);
+    
+    // 現在のシーンにボイスが設定されている場合は再生、なければ止める
+    if (scene.voice) {
+        playVoice(scene.voice);
+    } else {
+        playVoice(null);
+    }
+    
+    textWindow.textContent = scene.text;
+    textWindow.scrollTop = 0;
+    choicesContainer.innerHTML = "";
+    
+    if (scene.choices.length > 0) {
+        scene.choices.forEach(choice => {
+            const button = document.createElement("button");
+            button.className = "btn";
+            button.textContent = choice.text;
+            button.onclick = (e) => {
+                e.target.blur(); 
+                selectChoice(choice);
+            };
+            choicesContainer.appendChild(button);
+        });
+    } else {
+        const restartButton = document.createElement("button");
+        restartButton.className = "btn system-btn";
+        restartButton.textContent = "タイトル画面に戻る";
+        restartButton.onclick = (e) => {
+            e.target.blur(); 
+            statusBar.style.display = "none";
+            characterBg.style.backgroundImage = "none";
+            textWindow.textContent = "";
+            choicesContainer.innerHTML = "";
+            speakerName.style.visibility = "hidden";
+            currentScene = "opening"; 
+            titleScreen.style.display = "flex";
+            playBgm("描きかけの肖像画音下げ.mp3");
+            playVoice(null); // ★追加：タイトルに戻る時もボイスを安全に停止
+        };
+        choicesContainer.appendChild(restartButton);
+    }
+}
+
+function triggerEndWithEffect(targetScene, flashColor) {
+    flashOverlay.style.backgroundColor = flashColor;
+    flashOverlay.style.opacity = "1";
+    setTimeout(() => {
+        currentScene = targetScene;
+        updatePage();
+        setTimeout(() => {
+            flashOverlay.style.opacity = "0";
+        }, 100);
+    }, 500);
+}
+
+function selectChoice(choice) {
+    let nextSceneResult = "";
+
+    if (choice.reiseiChange === "fix_50") {
+        reisei = 50; 
+    } else {
+        reisei += choice.reiseiChange;
+        if (reisei < 0) reisei = 0;
+        if (reisei > 100) reisei = 100;
+    }
+    
+    if (choice.nextScene === "stage4") {
+        if (reisei <= 35) {
+            nextSceneResult = "stage4_low";   
+        } else if (reisei >= 65) {
+            nextSceneResult = "stage4_high";  
+        } else {
+            nextSceneResult = "stage4_mid";   
+        }
+    } 
+    else if (choice.nextScene === "final_judge") {
+        if (reisei <= 0) {
+            nextSceneResult = "bad_end_a";
+        } else if (reisei >= 100) {
+            nextSceneResult = "bad_end_b";
+        } else if (reisei >= 40 && reisei <= 60) {
+            nextSceneResult = "happy_end"; 
+        } else {
+            nextSceneResult = (reisei < 40) ? "bad_end_a" : "bad_end_b";
+        }
+    } 
+    else {
+        if (choice.isInstantZap) {
+            nextSceneResult = choice.nextScene;
+        } else {
+            if (reisei <= 0) {
+                nextSceneResult = "bad_end_a";
+            } else if (reisei >= 100) {
+                nextSceneResult = "bad_end_b";
+            } else {
+                nextSceneResult = choice.nextScene;
+            }
+        }
+    }
+    
+    if (nextSceneResult === "bad_end_a") reisei = 0;
+    if (nextSceneResult === "bad_end_b") reisei = 100;
+    
+    if (nextSceneResult === "happy_end") {
+        triggerEndWithEffect(nextSceneResult, "rgba(255, 243, 176, 0.6)"); 
+    } else if (nextSceneResult === "bad_end_a") {
+        triggerEndWithEffect(nextSceneResult, "rgba(180, 0, 30, 0.7)");    
+    } else if (nextSceneResult === "bad_end_b") {
+        triggerEndWithEffect(nextSceneResult, "rgba(75, 30, 120, 0.6)");   
+    } else {
+        currentScene = nextSceneResult;
+        updatePage();
+    }
+}
+
+function resetGame() {
+    reisei = 50;
+    currentScene = "opening";
+    updatePage();
+}
+</script>
+
+</body>
+</html>
